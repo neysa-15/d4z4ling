@@ -384,8 +384,6 @@ NR==1 {
 }
 
 {
-    gsub(/\r/, "", $0)
-
     # count matches
     if (($c2 == "Complete 4qA") || ($c2 == "Partial distal 4qA" && $c1 != "" && $c1+0 >= 3)) {
         count++
