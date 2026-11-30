@@ -373,12 +373,12 @@ fi
 # -----------------------------------------
 # Limit Of Detection calculation
 # -----------------------------------------
-count=$(awk -F'\t' '
+count=$(awk -F'\t' '{ sub(/\r$/, "") }
 NR==1 {
     # find column indexes
     for (i=1; i<=NF; i++) {
         if ($i == "MappedEstimatedCopies") c1 = i
-        if ($i == "Haplotype") c2 = i
+        if ($i == "ReadLabel") c2 = i
     }
     next
 }
@@ -387,7 +387,7 @@ NR==1 {
     gsub(/\r/, "", $0)
 
     # count matches
-    if ($c2 == "4qA" && $c1 > 3) {
+    if (($c2 == "Complete 4qA") || ($c2 == "Partial distal 4qA" && $c1 != "" && $c1+0 >= 3)) {
         count++
     }
 }
