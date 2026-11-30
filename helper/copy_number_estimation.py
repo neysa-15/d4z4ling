@@ -32,10 +32,8 @@ def get_haplotype(chrom):
     return "NA"
 
 def compute_depth(region, bam_file, read_id, strand_flag):
-    # temp_bam_path = f"{OUTDIR}/{read_id}_{os.getpid()}_temp.bam"
-    # read_id_file = f"{OUTDIR}/{read_id}.txt"
     directory = os.path.dirname(bam_file)
-    temp_bam_path = f"{directory}/{read_id}_{os.getpid()}_temp.bam"
+    temp_bam_path = f"{directory}/{read_id}_temp.bam"
     read_id_file = f"{directory}/{read_id}.txt"
 
     # Write Read ID to file
