@@ -43,6 +43,48 @@ spanning_ruleout() {
     }' sample="$sample"
 }
 
-# ---- Extract lengths and compute ----
-awk -F'\t' 'NR > 1 && $8 == "4qA" { print $3 }' "$TSV" \
-    | spanning_ruleout "$TARGET_LEN" "$PANEL_LEN_EFF" "$CONF"
+count=$(awk -F'\t' '{ sub(/\r$/, "") }
+NR==1 {
+    # find column indexes
+    for (i=1; i<=NF; i++) {
+        if ($i == "MappedEstimatedCopies") c1 = i
+        if ($i == "ReadLabel") c2 = i
+    }
+    next
+}
+
+{
+    # count matches
+    if (($c2 == "Complete 4qA") || ($c2 == "Partial distal 4qA" && $c1 != "" && $c1+0 >= 3)) {
+        count++
+    }
+}
+
+END {
+    print count + 0   # ensure numeric output
+}
+' "${TSV}")
+
+if [ "$count" -gt 0 ]; then
+    # ---- Extract lengths and compute ----
+    lod=$(
+        awk -F'\t' 'NR > 1 && $8 == "4qA" { print $3 }' "$TSV" \
+        | spanning_ruleout "$TARGET_LEN" "$PANEL_LEN_EFF" "$CONF"
+    )
+
+    OUTDIR=$(dirname "$TSV")
+    echo $lod > "${OUTDIR}/${sample}_LOD.txt"
+
+    echo "LOD: $lod"
+    lod_prob=$(echo $lod | cut -f2 -d" ")
+    #
+    lod_status=$(echo $lod | cut -f3 -d" ")
+    if [ "$lod_status" == "TRUE" ]; then
+        echo "✅ Enough data to be $lod_prob confident of negative FSHD (≥ Threshold (0.95))"
+    else
+        echo "❌ LOD did not meet the threshold of >= 0.95 (Probability = $lod_prob)"
+    fi
+else
+    echo "No 4qA rows with MappedEstimatedCopies > 3"
+fi
+
