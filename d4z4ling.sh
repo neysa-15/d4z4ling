@@ -373,7 +373,36 @@ fi
 # -----------------------------------------
 # Limit Of Detection calculation
 # -----------------------------------------
+lod_tsv="${OUTDIR}/${PREFIX}_genotype_probs.tsv"
+${FSHD_PYTHON} ${REALPATH}/helper/genotype_probabilities.py \
+    --sample_tsv ${OUTDIR}/${PREFIX}_mapped_features_summary.tsv \
+    --sample_name ${PREFIX} \
+    --output_tsv ${lod_tsv}
+
 bash ${REALPATH}/helper/lod.sh "${OUTDIR}/${PREFIX}_mapped_features_summary.tsv"
+
+readlength_input="${INPUT_UBAM}"
+if [[ "$fastq_exist" == true ]]; then
+    readlength_input="${INPUT_FASTQ}"
+fi
+${FSHD_PYTHON} ${REALPATH}/helper/lib_readlength.py \
+    --inputs ${readlength_input} \
+    --sample ${PREFIX} \
+    --threshold 33000 \
+    --threads ${THREADS} \
+    > "${OUTDIR}/${PREFIX}_readlen.txt"
+    
+awk -v OFS='\t' '
+  function key(s) { s = tolower(s); sub(/_lod$/, "", s); return s }   # hg1811_lod / HG1811 -> hg1811
+  FILENAME==ARGV[1] { lod[key($1)]=$2 OFS $3; next }
+  FILENAME==ARGV[2] { rl[key($1)]=$2 OFS $3;  next }
+  FNR==1 { print $0, "LOD_probability", "passed_LOD_thresh", "frac_ge_33kb", "Gb_ge_33kb"; next }
+         { k = key($1)
+           print $0, (k in lod ? lod[k] : "NA" OFS "NA"), (k in rl ? rl[k] : "NA" OFS "NA") }
+' "${OUTDIR}/${PREFIX}_LOD.txt" "${OUTDIR}/${PREFIX}_readlen.txt" "$lod_tsv" > "${lod_tsv%.tsv}_annotated.tsv"
+
+mv "${lod_tsv%.tsv}_annotated.tsv" "$lod_tsv"
+rm "${OUTDIR}/${PREFIX}_readlen.txt" # "${OUTDIR}/${PREFIX}_LOD.txt"
 
 # Remove intermediate files
 if [[ "$REMOVE_INTERMEDIATE_FILES" == true ]]; then
