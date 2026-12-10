@@ -391,15 +391,21 @@ ${FSHD_PYTHON} ${REALPATH}/helper/lib_readlength.py \
     --threshold 33000 \
     --threads ${THREADS} \
     > "${OUTDIR}/${PREFIX}_readlen.txt"
-    
+
+lod_f="${OUTDIR}/${sample}_LOD.txt"
+rl_f="${OUTDIR}/${sample}_readlen.txt"
+# missing/empty -> /dev/null so awk sees an empty file and fills NA
+[[ -s $lod_f ]] || { echo "WARNING: no LOD file for ${sample}, using NA" >&2; lod_f=/dev/null; }
+[[ -s $rl_f  ]] || { echo "WARNING: no readlen file for ${sample}, using NA" >&2; rl_f=/dev/null; }
+
 awk -v OFS='\t' '
-  function key(s) { s = tolower(s); sub(/_lod$/, "", s); return s }   # hg1811_lod / HG1811 -> hg1811
+  function key(s) { s = tolower(s); sub(/_lod$/, "", s); return s }
   FILENAME==ARGV[1] { lod[key($1)]=$2 OFS $3; next }
   FILENAME==ARGV[2] { rl[key($1)]=$2 OFS $3;  next }
   FNR==1 { print $0, "LOD_probability", "passed_LOD_thresh", "frac_ge_33kb", "Gb_ge_33kb"; next }
          { k = key($1)
            print $0, (k in lod ? lod[k] : "NA" OFS "NA"), (k in rl ? rl[k] : "NA" OFS "NA") }
-' "${OUTDIR}/${PREFIX}_LOD.txt" "${OUTDIR}/${PREFIX}_readlen.txt" "$lod_tsv" > "${lod_tsv%.tsv}_annotated.tsv"
+' "$lod_f" "$rl_f" "$lod_tsv" > "${lod_tsv%.tsv}_annotated.tsv"
 
 mv "${lod_tsv%.tsv}_annotated.tsv" "$lod_tsv"
 rm "${OUTDIR}/${PREFIX}_readlen.txt" # "${OUTDIR}/${PREFIX}_LOD.txt"
